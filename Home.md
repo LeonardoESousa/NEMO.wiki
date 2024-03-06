@@ -1,4 +1,4 @@
-# **NEMO** Tutorial Version 1.0.0
+# **NEMO** Tutorial Version 1.1.0
 
 ![Logo](https://github.com/LeonardoESousa/NEMO/blob/main/Tutorial/logo.png)
 
@@ -22,7 +22,9 @@ To overcome this limitation, **NEMO** resorts to the nuclear ensemble method. Ta
 The theoretical aspects behind **NEMO** can be found in the following papers:
 
 
-> Leonardo Evaristo de Sousa and Piotr de Silva, Journal of Chemical Theory and Computation 2021 17 (9), 5816-5824 DOI: 10.1021/acs.jctc.1c00476
+> 1- [de Sousa, Leonardo Evaristo, and Piotr de Silva. "Unified framework for photophysical rate calculations in tadf molecules." Journal of Chemical Theory and Computation 17.9 (2021): 5816-5824](https://pubs.acs.org/doi/full/10.1021/acs.jctc.1c00476)
+
+>  2 - [de Sousa, Leonardo Evaristo, and Piotr de Silva. "Photophysics of Solvated Molecules: Computational Protocol Combining Nuclear Ensemble and Nonequilibrium State-Specific Solvation Methods." The Journal of Physical Chemistry A (2023)](https://pubs.acs.org/doi/full/10.1021/acs.jpca.3c03533).
 
 
 
@@ -298,7 +300,7 @@ If an imaginary frequency is found (represented by a negative frequency in the o
 
 Once the optimization and frequencies are computed, it is time to generate ensembles.
 
-We start by creating a folder and pasting the frequency output file in it. Make sure your output file ends with either `.log` or `.out`, as **NEMO** will look for it. Let's say we are generating an $S_1$ ensemble and we have a frequency file run with either Gaussian 09/16 or QChem called **freqS1.log**. We create a folder named **EnsermbleS1** and move our frequency file there. Note that you may name the folder whichever way you prefer. It is a good idea, though, to identify to which electronic state the ensemble belongs.
+We start by creating a folder and pasting the frequency output file in it. Make sure your output file ends with either `.log` or `.out`, as **NEMO** will look for it. Let's say we are generating an $S_1$ ensemble and we have a frequency file run with either Gaussian 09/16 or QChem called **freqS1.log**. We create a folder named **EnsembleS1** and move our frequency file there. Note that you may name the folder whichever way you prefer. It is a good idea, though, to identify to which electronic state the ensemble belongs.
 
 Now we need to add to the folder a QChem template file. This file contains the `$rem` section of a QChem input file from where functional, basis set and other information are going to be retrieved. Other sections may also be included if needed. There is no need to include solvent related keywords and subsections as these are automatically added later on. The template file may have any name, just make sure its name ends with `.in`. In this example we name it `template.in`.  
 
@@ -408,7 +410,7 @@ Temperature in Kelvin?
 
 Generating geometries...
 
-  100.0% of the geometries done.
+  100.0% of the geometries done. 2 geometries rejected
 
 Done! Ready to run.
 ```
@@ -426,6 +428,10 @@ At this point, the folder should contain the following:
 The folder named **Geometries** will contain 500 QChem input files corresponding to the sampled geometries. The file named **Magnitudes_300K_.lx** contains the displacements along each vibrational mode that produce each sampled geometry. There is no need to do anything with it, just keep it there. 
 
 That's it. We are ready to run the calculations.
+
+## A Note on Rejected Geometries
+
+**NEMO** computes the adjacency matrix of the optimized molecule and compares it with the adjacency matrix of each geometry sampled in the ensemble. If the matrices do not match, i.e. if one or more bonds are broken, the sampled geometry is rejected. This helps reduce issues with unphysical geometries and negative transition energies.
 
 # Running Ensemble Calculations
 
@@ -585,7 +591,7 @@ Alternatively, you may just delete the `limit.lx` file from the folder. This wil
 
 Once all calculations are run, there are three ways to get results: 
 
-1. The recommended option is using a separate  visualization tool called [**NEMOview**](https://github.com/LeonardoESousa/nemoview). With **NEMOview** you will be able to interactively plot spectra, visualize rates, generate levels diagrams and more. 
+1. The recommended option is using a separate visualization tool called [**NEMOview**](https://github.com/LeonardoESousa/nemoview). With **NEMOview** you will be able to interactively plot spectra, visualize rates, generate levels diagrams and more. 
 
 2. Use options 5 and 6 in the **NEMO** menu.
 
@@ -594,7 +600,7 @@ Once all calculations are run, there are three ways to get results:
 
 ## A Note on Solvent Selection
 
-Regardless of the method used to compile results, you will be prompted to select the solvent parameters (dielectric constant and refractive index) for your rates and/or spectra. These solvent parameters may be different than the ones used in the ensemble generation step. In this case, **NEMO** will employ an extrapolation procedure to obtain solvent corrections for the new dielectric constant and refractive index. Details on how this is performed can be found in ADD PAPER.
+Regardless of the method used to compile results, you will be prompted to select the solvent parameters (dielectric constant and refractive index) for your rates and/or spectra. These solvent parameters may be different than the ones used in the ensemble generation step. In this case, **NEMO** will employ an extrapolation procedure to obtain solvent corrections for the new dielectric constant and refractive index. Details on how this is performed can be found in [this paper](https://pubs.acs.org/doi/full/10.1021/acs.jpca.3c03533).
 
 ## Using **NEMOview**
 
@@ -797,7 +803,13 @@ TITLE
 
 ```
 
-Now we need out `batch.sh` file. For a slurm system, it should look something like the following
+Now we need our `batch.sh` file. For a slurm system, it will read
+
+```
+sbatch g16.sh $1
+```
+
+The `g16.sh` file includes the slurm commands, loads the Gaussian 16 module and should look something like the following
 
 ```
 #!/bin/bash
@@ -824,7 +836,9 @@ At this point the folder should contain
 ```
     tuning
     ├── geom.com
+    ├── g16.sh
     └── batch.sh
+
 ```
 
 Finally, run the nemo command, choose option **9 - Perform tuning of long range corrected functional (Gaussian 09/16 only)** and follow the instructions.
@@ -877,14 +891,13 @@ y
 
 Functional, basis set, nproc and mem are taken from the input file provided. The remaining parameters are the default options, which should be good enough for any application. Note the option `Optimize at each step:`. By default it is set to `yes`, which means that for each $\omega$ value, the structure will be reoptimized. This means that the initial structure provided in the `geom.com` file does not need to be an equilibrium structure. On the other hand, if you decide not to optimize at each step, then the initial structure should already be optimized. 
 
-Now we get prompted for the `batch.sh` file and for the version of Gaussian we want to use.
+Now we get prompted for the version of Gaussian we want to use. We are also asked whether we want to minimize the submission of jobs. If yes, the calculations that can be done in parallel will be instead performed in series in a single job. This is useful when the time jobs spend waiting in the queue is too long.
 
 ```
-batch.sh
-Is this the batch script file? y ou n?
-y
 g16 or g09?
 g16
+Minimize submission of jobs: y/n
+y
 nohup: ignoring input and appending output to ‘nohup.out’
 ```
 
